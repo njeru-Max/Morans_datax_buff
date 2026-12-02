@@ -370,3 +370,98 @@ export async function getMoransWorkspace(user: SessionUser) {
     }
   }
 }
+
+
+export async function getMoransAdminWorkspace(user: SessionUser) {
+  const db = getDb()
+
+  const emptyWorkspace = {
+    pendingHosts: [],
+    pendingEvents: [],
+    publishedEvents: [],
+  }
+
+  if (!db) {
+    return {
+      status: 'not-configured' as const,
+      user,
+      ...emptyWorkspace,
+    }
+  }
+
+  try {
+    const [pendingHosts, pendingEvents, publishedEvents] = await Promise.all([
+      db
+        .select({
+          id: moransHostOrganizations.id,
+          name: moransHostOrganizations.name,
+          organizationType: moransHostOrganizations.organizationType,
+          verificationStatus: moransHostOrganizations.verificationStatus,
+          createdAt: moransHostOrganizations.createdAt,
+        })
+        .from(moransHostOrganizations)
+        .where(
+          inArray(moransHostOrganizations.verificationStatus, [
+            'submitted',
+            'needs_information',
+          ]),
+        )
+        .orderBy(asc(moransHostOrganizations.createdAt))
+        .limit(100),
+
+      db
+        .select({
+          id: moransHackathons.id,
+          title: moransHackathons.title,
+          status: moransHackathons.status,
+          hostType: moransHackathons.hostType,
+          hostOrganizationId: moransHackathons.hostOrganizationId,
+          createdAt: moransHackathons.createdAt,
+        })
+        .from(moransHackathons)
+        .where(
+          inArray(moransHackathons.status, [
+            'submitted',
+            'under_review',
+            'needs_information',
+          ]),
+        )
+        .orderBy(asc(moransHackathons.createdAt))
+        .limit(100),
+
+      db
+        .select({
+          id: moransHackathons.id,
+          title: moransHackathons.title,
+        })
+        .from(moransHackathons)
+        .where(eq(moransHackathons.status, 'published'))
+        .orderBy(asc(moransHackathons.title))
+        .limit(200),
+    ])
+
+    return {
+      status: 'ready' as const,
+      user,
+      pendingHosts,
+      pendingEvents,
+      publishedEvents,
+    }
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String(error.code)
+        : undefined
+
+    console.error(
+      '[database] MORANS admin workspace query failed.',
+      error instanceof Error ? error.name : 'UnknownError',
+    )
+
+    return {
+      status: code === '42P01' ? ('schema-not-ready' as const) : ('unavailable' as const),
+      user,
+      ...emptyWorkspace,
+    }
+  }
+}

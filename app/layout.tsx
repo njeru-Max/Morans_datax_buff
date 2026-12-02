@@ -1,12 +1,13 @@
+
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { ThemeProvider } from '@/components/theme-provider'
 import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Nelsen Savannah | Data X & MORANS',
   description: 'A unified platform with separate education analytics and hackathon dashboards.',
   applicationName: 'Nelsen Savannah',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
@@ -28,10 +29,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7faf8' },
-    { media: '(prefers-color-scheme: dark)', color: '#111b17' },
-  ],
+  themeColor: '#650d24',
 }
 
 export default function RootLayout({
@@ -40,9 +38,17 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
-        {children}
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+          storageKey="nelsen-savannah-theme"
+          disableTransitionOnChange
+        >
+          {children}
+        </ThemeProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

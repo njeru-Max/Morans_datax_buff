@@ -499,15 +499,17 @@ export async function resetPasswordWithToken(
       }
     }
 
+
     const userResult = await client.query(
       `UPDATE public.app_users
-          SET password_hash = $1
+         SET password_hash = $1
         WHERE id = $2
-          AND status = 'active'
-          AND email_verified = true
-        RETURNING id`,
+         AND status = 'active'
+         AND email_verified = true
+        RETURNING id, email, name`,
       [passwordHash, userId],
     )
+
 
     if (userResult.rowCount !== 1) {
       await client.query('ROLLBACK')
@@ -536,12 +538,58 @@ export async function resetPasswordWithToken(
       [userId],
     )
 
+
     await client.query('COMMIT')
     transactionStarted = false
+
+
+    const resetUser = userResult.rows[0]
+
+    console.info('[auth] Password reset committed; checking confirmation notification.')
+
+    if (resetUser?.email) {
+      try {
+        if (isEmailDeliveryConfigured()) {
+          console.info('[auth] Sending password-change confirmation.')
+
+          await sendAuthEmail({
+
+            to: resetUser.email,
+            subject: 'Your Nelsen Savannah password has been changed',
+            text: [
+                `Hello ${resetUser.name || 'there'},`,
+                '',
+                'Your Nelsen Savannah account password has been changed successfully.',
+                '',
+                'If you made this change, no further action is needed.',
+                'If you did not change your password, please contact the platform administrator immediately.',
+                '',
+                'Nelsen Savannah',
+            ].join('\n'),
+            html:
+                `<p>Hello ${resetUser.name || 'there'},</p>` +
+                '<p>Your Nelsen Savannah account password has been changed successfully.</p>' +
+                '<p>If you made this change, no further action is needed.</p>' +
+                '<p>If you did not change your password, please contact the platform administrator immediately.</p>' +
+                '<p>Nelsen Savannah</p>',
+          })
+          console.info('[auth] Password-change confirmation accepted by email provider.')
+        } else {
+          console.warn('[auth] Password-change notification skipped: email delivery is not configured.')
+        }
+      } catch (emailError) {
+        console.error(
+          '[auth] Password-change notification failed:',
+          emailError instanceof Error ? emailError.name : 'UnknownError',
+        )
+      }
+    }
 
     return {
       success: 'Your password has been reset. You can now sign in with your new password.',
     }
+
+
   } catch (error) {
     if (client && transactionStarted) {
       await client.query('ROLLBACK').catch(() => undefined)

@@ -7,6 +7,7 @@ import type { DatabaseStatus } from '@/lib/db'
 import type { SessionUser } from '@/lib/auth/session'
 import type { getDataXWorkspace } from '@/lib/data/data-x'
 import { createDataXImportBatch } from '@/app/actions/data-x'
+import { DataXVisualization } from '@/components/data-x/data-x-visualization'
 
 type DataXWorkspace = Awaited<ReturnType<typeof getDataXWorkspace>>
 
@@ -92,6 +93,10 @@ export function DataXDashboard({
           detail="No learner-level data is stored here."
         />
       </section>
+
+      {workspace.status === 'ready' ? (
+        <DataXVisualization records={workspace.metricRecords} />
+      ) : null}
 
       {workspace.institutions.length === 0 ? (
         <section aria-labelledby="membership-heading" className="surface-card">

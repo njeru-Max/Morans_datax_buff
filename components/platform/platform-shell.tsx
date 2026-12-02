@@ -2,7 +2,6 @@ import Link from 'next/link'
 import {
   ArrowUpRight,
   BarChart3,
-  Database,
   House,
   ShieldCheck,
   Trophy,
@@ -14,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { signOut } from '@/lib/auth/actions'
 import { hasDashboardRole, isPlatformAdmin, type SessionUser } from '@/lib/auth/session'
 import type { DatabaseStatus } from '@/lib/db'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 type PlatformSection = 'overview' | 'data-x' | 'morans' | 'morans-workspace' | 'admin' | 'data-x-admin' | 'morans-admin'
 
@@ -35,11 +35,6 @@ const baseNavigation: Array<{
   { href: '/morans', label: 'MORANS', section: 'morans', icon: Trophy },
 ]
 
-const statusLabels: Record<DatabaseStatus, string> = {
-  connected: 'PostgreSQL connected',
-  'not-configured': 'PostgreSQL needs setup',
-  unavailable: 'PostgreSQL unavailable',
-}
 
 const workspaceLabels: Record<PlatformSection, string> = {
   overview: 'Platform overview',
@@ -116,18 +111,8 @@ export function PlatformShell({
             <strong>{workspaceLabels[active]}</strong>
           </p>
           <div className="topbar-meta">
-            <span
-              aria-label={statusLabels[databaseStatus]}
-              className={`database-pill is-${databaseStatus}`}
-            >
-              <span aria-hidden="true" className="database-dot" />
-              <Database aria-hidden="true" className="database-icon" />
-              {statusLabels[databaseStatus]}
-            </span>
-            <Link className="topbar-link" href="/#next-phases">
-              Build plan
-              <ArrowUpRight aria-hidden="true" className="topbar-link-icon" />
-            </Link>
+            <ThemeToggle />
+
             <div className="account-controls">
               {user ? (
                 <>

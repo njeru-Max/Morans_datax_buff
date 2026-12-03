@@ -84,6 +84,14 @@ jobs:
         with:
           name: morans-production
 
+      - name: Debug OIDC claims
+        run: |
+          T=$(curl -sH "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api.tailscale.com/T4TaBzRjpk11CNTRL-kDE4zniHMj11CNTRL" | jq -r .value)
+          P=$(echo "$T" | cut -d. -f2 | tr '_-' '/+')
+          case $((${#P} % 4)) in 2) P="$P==";; 3) P="$P=";; esac
+          echo "$P" | base64 -d | jq '{sub,iss,aud}'  
+
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
         with:

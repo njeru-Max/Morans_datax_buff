@@ -1,4 +1,3 @@
-
 name: Deploy MORANS Data X
 
 on:
@@ -171,6 +170,92 @@ jobs:
           # Keep the original environment path available.
           ln -sfn "$SHARED/.env.local" "$APP_DIR/.env.local"
 
+
+          # Validate persistent Data X upload storage before activating a release.
+
+          APP_DIR="$APP_DIR" RELEASES="$RELEASES" \
+            SHARED_ENV_FILE="$SHARED/.env.local" node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+
+          function fail() {
+            console.error(
+              'Data X storage preflight failed. Check DATAX_UPLOAD_DIR and its permissions.'
+            )
+            process.exit(1)
+          }
+
+          try {
+            const envText = fs.readFileSync(
+              process.env.SHARED_ENV_FILE,
+              'utf8'
+            )
+
+            const matches = envText
+              .split(/\r?\n/)
+              .filter(line => /^\s*DATAX_UPLOAD_DIR\s*=/.test(line))
+
+            if (matches.length !== 1) fail()
+
+            let configured = matches[0]
+              .replace(/^\s*DATAX_UPLOAD_DIR\s*=/, '')
+              .trim()
+
+            if (
+              configured.startsWith('"') ||
+              configured.startsWith("'")
+            ) {
+              const quote = configured[0]
+              if (!configured.endsWith(quote) || configured.length < 2) {
+                fail()
+              }
+              configured = configured.slice(1, -1)
+            } else {
+              configured = configured.replace(/\s+#.*$/, '').trim()
+            }
+
+            if (!configured || !path.isAbsolute(configured)) fail()
+
+            const directory = path.resolve(configured)
+            const releases = fs.realpathSync(process.env.RELEASES)
+
+            function isInside(base, target) {
+              const relative = path.relative(base, target)
+
+              return (
+                relative === '' ||
+                (
+                  relative !== '..' &&
+                  !relative.startsWith('..' + path.sep) &&
+                  !path.isAbsolute(relative)
+                )
+              )
+            }
+
+            if (isInside(releases, directory)) fail()
+
+            fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
+
+            const realDirectory = fs.realpathSync(directory)
+            if (isInside(releases, realDirectory)) fail()
+
+            const probe = path.join(
+              realDirectory,
+              `.datax-storage-check-${process.pid}-${Date.now()}`
+            )
+
+            const fd = fs.openSync(probe, 'wx', 0o600)
+            fs.closeSync(fd)
+            fs.unlinkSync(probe)
+
+            console.log('Data X persistent storage preflight passed.')
+          } catch {
+            fail()
+          }
+          NODE
+
+
+
           # Extract and validate the new build.
           test -f "$ARCHIVE"
           tar -xzf "$ARCHIVE" -C "$STAGE"
@@ -259,4 +344,3 @@ jobs:
             done
 
           REMOTE
-

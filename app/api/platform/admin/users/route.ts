@@ -2,7 +2,7 @@
 import { and, asc, count, eq, ilike, or } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth/server'
-import { isPlatformAdmin } from '@/lib/auth/session'
+import { hasDashboardRole } from '@/lib/auth/session'
 import { getDb } from '@/lib/db'
 import { appUsers } from '@/lib/db/schema'
 
@@ -21,13 +21,12 @@ export async function GET(request: Request) {
     )
   }
 
-  if (!isPlatformAdmin(user)) {
+  if (!hasDashboardRole(user, 'morans_admin')) {
     return NextResponse.json(
-      { error: 'Platform administrator access required.' },
+      { error: 'MORANS or platform administrator access required.' },
       { status: 403, headers: { 'Cache-Control': 'no-store' } },
     )
   }
-
   const db = getDb()
 
   if (!db) {

@@ -7,6 +7,8 @@ import type { DatabaseStatus } from '@/lib/db'
 import type { SessionUser } from '@/lib/auth/session'
 import type { getDataXWorkspace } from '@/lib/data/data-x'
 import { createDataXImportBatch } from '@/app/actions/data-x'
+import { DataXVisualization } from '@/components/data-x/data-x-visualization'
+import { DataXImportControls } from '@/components/data-x/datax-import-controls'
 
 type DataXWorkspace = Awaited<ReturnType<typeof getDataXWorkspace>>
 
@@ -93,6 +95,10 @@ export function DataXDashboard({
         />
       </section>
 
+      {workspace.status === 'ready' ? (
+        <DataXVisualization records={workspace.metricRecords} />
+      ) : null}
+
       {workspace.institutions.length === 0 ? (
         <section aria-labelledby="membership-heading" className="surface-card">
           <SectionHeading
@@ -172,6 +178,33 @@ export function DataXDashboard({
                     <p className="form-note">Your {roleLabel(institution.role)} role is read-only for imports.</p>
                   )}
 
+                  {institution.canStartImport ? (
+                    <div className="datax-import-workflows">
+                      <h3>Manage existing imports</h3>
+                      {batches.length > 0 ? (
+                        batches.map((batch) => (
+                          <article className="surface-card" key={`workflow-${batch.id}`}>
+                            <div className="datax-institution-heading">
+                              <div>
+                                <strong>{batch.filename || 'Untitled import'}</strong>
+                                <p className="form-note">
+                                  Status: {batchStatusLabel(batch.status)}
+                                </p>
+                              </div>
+                            </div>
+                            <DataXImportControls
+                              institutionId={institution.institutionId}
+                              batchId={batch.id}
+                              status={batch.status}
+                              hasUpload={Boolean(batch.sourceChecksum)}
+                            />
+                          </article>
+                        ))
+                      ) : (
+                        <p className="form-note">Create a draft batch above to begin importing a CSV.</p>
+                      )}
+                    </div>
+                  ) : null}
                   <div className="recent-batches">
                     <h3>Recent batches</h3>
                     {batches.length > 0 ? (

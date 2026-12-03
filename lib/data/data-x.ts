@@ -108,7 +108,7 @@ export async function getDataXWorkspace(userId: string) {
           .where(
             and(
               inArray(dataxImportBatches.institutionId, institutionIds),
-              inArray(dataxImportBatches.status, ['validated', 'committed']),
+              eq(dataxImportBatches.status, 'committed'),
             ),
           )
           .groupBy(dataxImportBatches.institutionId),
@@ -138,7 +138,8 @@ export async function getDataXWorkspace(userId: string) {
           .where(
             and(
               inArray(dataxMetricRecords.institutionId, institutionIds),
-              inArray(dataxImportBatches.status, ['validated', 'committed']),
+              eq(dataxImportBatches.status, 'committed'),
+
             ),
           )
           .groupBy(dataxMetricRecords.institutionId),
@@ -149,6 +150,7 @@ export async function getDataXWorkspace(userId: string) {
             id: dataxImportBatches.id,
             institutionId: dataxImportBatches.institutionId,
             filename: dataxImportBatches.originalFilename,
+            sourceChecksum: dataxImportBatches.sourceChecksum,
             status: dataxImportBatches.status,
             periodStart: dataxImportBatches.periodStart,
             periodEnd: dataxImportBatches.periodEnd,
@@ -200,7 +202,7 @@ export async function getDataXWorkspace(userId: string) {
           .where(
             and(
               inArray(dataxMetricRecords.institutionId, institutionIds),
-              inArray(dataxImportBatches.status, ['validated', 'committed']),
+              eq(dataxImportBatches.status, 'committed'),
             ),
           )
           .orderBy(
@@ -311,7 +313,17 @@ export async function getDataXAdminWorkspace() {
           inArray(dataxImportBatches.status, ['validated', 'committed']),
         ),
 
-      db.select({ value: count() }).from(dataxMetricRecords),
+      db
+        .select({ value: count() })
+        .from(dataxMetricRecords)
+        .innerJoin(
+          dataxImportBatches,
+          and(
+            eq(dataxMetricRecords.sourceBatchId, dataxImportBatches.id),
+            eq(dataxMetricRecords.institutionId, dataxImportBatches.institutionId),
+          ),
+        )
+        .where(eq(dataxImportBatches.status, 'committed')),
 
       db
         .select({

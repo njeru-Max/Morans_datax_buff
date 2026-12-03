@@ -26,11 +26,11 @@ export function AuthPage({
           href="/"
           aria-label="Nelsen Savannah platform home"
         >
-          <span aria-hidden="true" className="brand-mark">NS</span>
-          <span className="brand-copy">
-            <strong>Nelsen Savannah</strong>
-            <small>Integrated platform</small>
-          </span>
+          <img
+            src="/datax-morans-logo.jpg"
+            alt="DataX and MORANS — Nelsen Savannah"
+            className="brand-logo"
+          />
         </Link>
 
         <div className="auth-story-copy">

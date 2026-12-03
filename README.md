@@ -99,6 +99,9 @@ A person can hold more than one dashboard role. Admin roles are not inferred fro
 - Local Docker data persists in the `platform_postgres_data` volume. To intentionally start from an empty local database, stop the stack and remove the volume with `docker compose down -v`. **This permanently deletes the local database**; do this only when you are certain you do not need the data.
 - Back up before schema changes. For local backup: `docker exec nelsen-platform-postgres pg_dump -U platform -d data_platform -Fc -f /tmp/nelsen.dump` followed by `docker cp nelsen-platform-postgres:/tmp/nelsen.dump ./nelsen.dump`.
 - For production, use a managed PostgreSQL provider of your choice, unique secrets, TLS, least-privilege database roles, scheduled backups with restore drills, rate limiting at the edge, monitoring, and a reviewed migration pipeline. Do not deploy the development credentials from `compose.yaml`.
+
+- **Data X upload storage:** Set `DATAX_UPLOAD_DIR` in the production environment to an absolute, persistent directory outside the application release directory, for example `/home/server/Apis/morans-datax-buff/shared/datax-uploads`. The application service account must be able to create and write files there. Keep uploaded files outside versioned releases so deployments and rollbacks do not remove them. Back up this directory according to the data-retention policy.
+
 - This repository currently uses application-level authorization. Review the SQL row-level security policies against the actual deployment database role before enabling forced RLS; a forced policy with no matching app policy can break normal workflows.
 
 ## Metrics: definitions and limitations

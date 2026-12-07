@@ -73,10 +73,16 @@ export function PlatformShell({
       <aside className="platform-sidebar">
         <Link className="brand-lockup" href="/" aria-label="Nelsen Savannah platform home">
           <img
-            src="/datax-morans-logo.jpg"
+            src="/datax-morans-logo-light.png"
             alt="DataX and MORANS — Nelsen Savannah"
-            className="brand-logo"
-/>
+            className="brand-logo brand-logo-light"
+          />
+          <img
+            src="/datax-morans-logo-transparent.png"
+            alt=""
+            aria-hidden="true"
+            className="brand-logo brand-logo-dark"
+          />
         </Link>
 
         <p className="sidebar-section-label">Workspaces</p>

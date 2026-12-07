@@ -1,4 +1,4 @@
-
+﻿
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -39,7 +39,7 @@ function getUploadDirectory() {
       throw new Error('DATAX_UPLOAD_DIR must be an absolute path in production.')
     }
 
-    const root = path.resolve(process.cwd())
+    const root = path.resolve(/* turbopackIgnore: true */ process.cwd())
     const directory = path.resolve(configured)
     const relative = path.relative(root, directory)
 

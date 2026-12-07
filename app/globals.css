@@ -2401,3 +2401,16 @@ body {
     height: 260px;
   }
 }
+
+/* Theme-aware DataX / MORANS logos */
+.brand-logo-dark {
+  display: none;
+}
+
+.dark .brand-logo-light {
+  display: none;
+}
+
+.dark .brand-logo-dark {
+  display: block;
+}

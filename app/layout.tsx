@@ -17,31 +17,31 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: '/icon-light-32x32.png',
+        url: '/icon-light-32x32-transparent.png',
         type: 'image/png',
         sizes: '32x32',
         media: '(prefers-color-scheme: light)',
       },
       {
-        url: '/icon-dark-32x32.png',
+        url: '/icon-dark-32x32-transparent.png',
         type: 'image/png',
         sizes: '32x32',
         media: '(prefers-color-scheme: dark)',
       },
       {
-        url: '/icon-192.png',
+        url: '/icon-192-transparent.png',
         type: 'image/png',
         sizes: '192x192',
       },
       {
-        url: '/icon-512.png',
+        url: '/icon-512-transparent.png',
         type: 'image/png',
         sizes: '512x512',
       },
     ],
     apple: [
       {
-        url: '/apple-icon.png',
+        url: '/apple-icon-transparent.png',
         sizes: '180x180',
         type: 'image/png',
       },

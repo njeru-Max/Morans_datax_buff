@@ -1,4 +1,4 @@
-﻿
+
 import Link from 'next/link'
 import { ArrowRight, BarChart3, ShieldCheck, Trophy } from 'lucide-react'
 import { AuthForm } from '@/components/auth/auth-form'
@@ -27,9 +27,15 @@ export function AuthPage({
           aria-label="Nelsen Savannah platform home"
         >
           <img
-            src="/datax-morans-logo.jpg"
+            src="/datax-morans-logo-light.png"
             alt="DataX and MORANS — Nelsen Savannah"
-            className="brand-logo"
+            className="brand-logo brand-logo-light"
+          />
+          <img
+            src="/datax-morans-logo-transparent.png"
+            alt=""
+            aria-hidden="true"
+            className="brand-logo brand-logo-dark"
           />
         </Link>
 

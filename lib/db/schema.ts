@@ -7,12 +7,14 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core'
 
 export const appUsers = pgTable('app_users', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
+  chatDisplayName: text('chat_display_name'),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   role: text('role').notNull().default('user'),
@@ -52,6 +54,10 @@ export const dataxInstitutions = pgTable('datax_institutions', {
   slug: text('slug').notNull().unique(),
   countryCode: text('country_code'),
   status: text('status').notNull().default('pilot'),
+  labAccessGranted: boolean('lab_access_granted').notNull().default(false),
+  labAccessGrantedAt: timestamp('lab_access_granted_at', { withTimezone: true }),
+  labAccessGrantedByUserId: uuid('lab_access_granted_by_user_id')
+    .references(() => appUsers.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -69,6 +75,127 @@ export const dataxInstitutionMemberships = pgTable('datax_institution_membership
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+
+export const dataxLabRooms = pgTable('datax_lab_rooms', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  institutionId: uuid('institution_id')
+    .notNull()
+    .references(() => dataxInstitutions.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  createdByUserId: uuid('created_by_user_id')
+    .notNull()
+    .references(() => appUsers.id, { onDelete: 'restrict' }),
+  status: text('status').notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const dataxLabMessages = pgTable('datax_lab_messages', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  roomId: uuid('room_id')
+    .notNull()
+    .references(() => dataxLabRooms.id, { onDelete: 'cascade' }),
+  authorUserId: uuid('author_user_id')
+    .notNull()
+    .references(() => appUsers.id, { onDelete: 'restrict' }),
+  body: text('body').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+})
+
+export const dataxLabChatClears = pgTable(
+  'datax_lab_chat_clears',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => dataxLabRooms.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUsers.id, { onDelete: 'cascade' }),
+    clearedAt: timestamp('cleared_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('datax_lab_chat_clears_room_user_unique').on(
+      table.roomId,
+      table.userId,
+    ),
+  ],
+)
+
+export const dataxLabProjects = pgTable('datax_lab_projects', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  institutionId: uuid('institution_id')
+    .notNull()
+    .references(() => dataxInstitutions.id, { onDelete: 'cascade' }),
+  createdByUserId: uuid('created_by_user_id')
+    .notNull()
+    .references(() => appUsers.id, { onDelete: 'restrict' }),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  status: text('status').notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const dataxLabProjectFiles = pgTable(
+  'datax_lab_project_files',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => dataxLabProjects.id, { onDelete: 'cascade' }),
+    filename: text('filename').notNull(),
+    language: text('language').notNull(),
+    content: text('content').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    projectFilenameUnique: unique(
+      'datax_lab_project_files_project_filename_unique',
+    ).on(table.projectId, table.filename),
+  }),
+)
+export const dataxLabProjectFolders = pgTable(
+  'datax_lab_project_folders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => dataxLabProjects.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    projectPathUnique: unique(
+      'datax_lab_project_folders_project_path_unique',
+    ).on(table.projectId, table.path),
+  }),
+)
 export const dataxImportBatches = pgTable('datax_import_batches', {
   id: uuid('id').defaultRandom().primaryKey(),
   institutionId: uuid('institution_id')

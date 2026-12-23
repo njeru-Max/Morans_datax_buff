@@ -36,6 +36,8 @@ export async function getPlatformAdminWorkspace() {
           name: dataxInstitutions.name,
           slug: dataxInstitutions.slug,
           status: dataxInstitutions.status,
+          labAccessGranted: dataxInstitutions.labAccessGranted,
+          labAccessGrantedAt: dataxInstitutions.labAccessGrantedAt,
         })
         .from(dataxInstitutions)
         .orderBy(asc(dataxInstitutions.name))

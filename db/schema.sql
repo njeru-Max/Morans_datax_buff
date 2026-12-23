@@ -1,4 +1,4 @@
-﻿-- Local PostgreSQL identity, authentication sessions, and scoped dashboard roles.
+-- Local PostgreSQL identity, authentication sessions, and scoped dashboard roles.
 CREATE TABLE IF NOT EXISTS public.app_users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL CHECK (char_length(name) BETWEEN 2 AND 100),
@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS public.datax_institutions (
   slug text NOT NULL UNIQUE,
   country_code text,
   status text NOT NULL DEFAULT 'pilot' CHECK (status IN ('pilot', 'active', 'paused', 'archived')),
+  lab_access_granted boolean NOT NULL DEFAULT false,
+  lab_access_granted_at timestamptz,
+  lab_access_granted_by_user_id uuid REFERENCES public.app_users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -81,6 +84,114 @@ CREATE TABLE IF NOT EXISTS public.datax_institution_memberships (
   UNIQUE (institution_id, user_id)
 );
 
+
+CREATE TABLE IF NOT EXISTS public.datax_lab_rooms (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  institution_id uuid NOT NULL
+    REFERENCES public.datax_institutions(id) ON DELETE CASCADE,
+  name text NOT NULL
+    CHECK (length(trim(name)) BETWEEN 1 AND 100),
+  description text NOT NULL DEFAULT ''
+    CHECK (length(description) <= 500),
+  created_by_user_id uuid NOT NULL
+    REFERENCES public.app_users(id) ON DELETE RESTRICT,
+  status text NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active', 'archived')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.datax_lab_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_id uuid NOT NULL
+    REFERENCES public.datax_lab_rooms(id) ON DELETE CASCADE,
+  author_user_id uuid NOT NULL
+    REFERENCES public.app_users(id) ON DELETE RESTRICT,
+  body text NOT NULL
+    CHECK (length(trim(body)) BETWEEN 1 AND 2000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  edited_at timestamptz,
+  deleted_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS datax_lab_rooms_institution_status_idx
+  ON public.datax_lab_rooms (institution_id, status, created_at);
+
+CREATE INDEX IF NOT EXISTS datax_lab_messages_room_created_idx
+  ON public.datax_lab_messages (room_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS public.datax_lab_projects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  institution_id uuid NOT NULL
+    REFERENCES public.datax_institutions(id) ON DELETE CASCADE,
+  created_by_user_id uuid NOT NULL
+    REFERENCES public.app_users(id) ON DELETE RESTRICT,
+  name text NOT NULL
+    CHECK (length(trim(name)) BETWEEN 1 AND 100),
+  description text NOT NULL DEFAULT ''
+    CHECK (length(description) <= 500),
+  status text NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active', 'archived')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.datax_lab_chat_clears (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_id uuid NOT NULL
+    REFERENCES public.datax_lab_rooms(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL
+    REFERENCES public.app_users(id) ON DELETE CASCADE,
+  cleared_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT datax_lab_chat_clears_room_user_unique
+    UNIQUE (room_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS datax_lab_chat_clears_user_room_idx
+  ON public.datax_lab_chat_clears (user_id, room_id);
+
+CREATE TABLE IF NOT EXISTS public.datax_lab_project_files (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id uuid NOT NULL
+    REFERENCES public.datax_lab_projects(id) ON DELETE CASCADE,
+  filename text NOT NULL
+    CHECK (
+      length(trim(filename)) BETWEEN 1 AND 240
+      AND filename ~ '^[A-Za-z0-9][A-Za-z0-9._ -]*(/[A-Za-z0-9][A-Za-z0-9._ -]*)*$'
+    ),
+  language text NOT NULL
+    CHECK (language IN ('html', 'css', 'javascript', 'python')),
+  content text NOT NULL DEFAULT ''
+    CHECK (length(content) <= 200000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT datax_lab_project_files_project_filename_unique
+    UNIQUE (project_id, filename)
+);
+
+CREATE INDEX IF NOT EXISTS datax_lab_projects_institution_status_idx
+  ON public.datax_lab_projects (institution_id, status, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS datax_lab_project_files_project_idx
+  ON public.datax_lab_project_files (project_id, filename);
+
+
+CREATE TABLE IF NOT EXISTS public.datax_lab_project_folders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id uuid NOT NULL
+    REFERENCES public.datax_lab_projects(id) ON DELETE CASCADE,
+  path text NOT NULL
+    CHECK (
+      length(trim(path)) BETWEEN 1 AND 240
+      AND path ~ '^[A-Za-z0-9][A-Za-z0-9._ -]*(/[A-Za-z0-9][A-Za-z0-9._ -]*)*$'
+    ),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT datax_lab_project_folders_project_path_unique
+    UNIQUE (project_id, path)
+);
+
+CREATE INDEX IF NOT EXISTS datax_lab_project_folders_project_idx
+  ON public.datax_lab_project_folders (project_id, path);
 CREATE TABLE IF NOT EXISTS public.datax_import_batches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   institution_id uuid NOT NULL REFERENCES public.datax_institutions(id) ON DELETE CASCADE,
@@ -232,6 +343,10 @@ CREATE INDEX IF NOT EXISTS morans_judge_assignments_hackathon_status_idx ON publ
 CREATE INDEX IF NOT EXISTS morans_evaluations_hackathon_status_idx ON public.morans_evaluations (hackathon_id, status, score DESC);
 CREATE INDEX IF NOT EXISTS platform_audit_log_entity_created_idx ON public.platform_audit_log (module_key, entity_type, entity_id, created_at DESC);
 
+ALTER TABLE public.datax_lab_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.datax_lab_project_files ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.datax_lab_project_folders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.datax_lab_chat_clears ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.datax_institutions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.datax_institution_memberships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.datax_import_batches ENABLE ROW LEVEL SECURITY;
@@ -247,4 +362,3 @@ ALTER TABLE public.platform_audit_log ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS morans_published_events_read ON public.morans_hackathons;
 CREATE POLICY morans_published_events_read ON public.morans_hackathons FOR SELECT USING (status = 'published');
-

@@ -10,6 +10,8 @@ import {
   assignMoransJudge,
   createDataXInstitution,
   grantDataXMembership,
+  grantDataXLabAccess,
+  revokeDataXLabAccess,
   grantMoransHostMembership,
   reviewHackathon,
   reviewHostOrganization,
@@ -27,6 +29,9 @@ type AdminWorkspaceData = Awaited<ReturnType<typeof getPlatformAdminWorkspace>>
 const statusMessages: Record<string, string> = {
   'institution-created': 'The institution and its first membership were created.',
   'datax-membership-granted': 'The Data X membership was saved.',
+  'lab-access-granted': 'Lab access was granted to the institution.',
+  'lab-access-revoked': 'Lab access was revoked for the institution.',
+  'invalid-lab-access': 'Choose a valid institution for the Lab access change.',
   'host-membership-granted': 'The host membership was saved.',
   'host-reviewed': 'The host application review was saved.',
   'event-reviewed': 'The event review was saved.',
@@ -76,7 +81,7 @@ export function PlatformAdminDashboard({
   return (
     <PlatformShell active="admin" databaseStatus={databaseStatus} user={workspace.user}>
       <PageHeading
-        eyebrow="PLATFORM · ADMINISTRATION"
+        eyebrow="PLATFORM ADMINISTRATION"
         title="Access and review"
         description="Provision institution and host memberships, review submissions, and create assigned judge queues."
         status={<span className="page-status">Administrator</span>}
@@ -114,7 +119,7 @@ export function PlatformAdminDashboard({
       <section aria-labelledby="datax-admin-heading" className="surface-card">
         <SectionHeading
           id="datax-admin-heading"
-          eyebrow="DATA X · TENANT PROVISIONING"
+          eyebrow="DATA X TENANT PROVISIONING"
           title="Create an institution or grant a membership"
           description="Every new institution receives one initial institution administrator. Additional memberships use explicit user and institution IDs from the authenticated account directory."
         />
@@ -125,7 +130,7 @@ export function PlatformAdminDashboard({
               <legend>Create an institution</legend>
               <label className="workflow-field" htmlFor="institution-name"><span>Institution name</span><input id="institution-name" maxLength={140} minLength={2} name="name" required type="text" /></label>
               <label className="workflow-field" htmlFor="institution-country"><span>Country code (optional)</span><input id="institution-country" maxLength={2} name="countryCode" placeholder="KE" type="text" /></label>
-             
+
               <AccountPicker
                  id="institution-initial-user"
                  name="initialUserId"
@@ -164,10 +169,54 @@ export function PlatformAdminDashboard({
         </div>
       </section>
 
+      <section aria-labelledby="datax-lab-access-heading" className="surface-card">
+        <SectionHeading
+          id="datax-lab-access-heading"
+          eyebrow="DATA X LAB · ACCESS CONTROL"
+          title="Explicit institution Lab access"
+          description="Membership alone does not enable the coding Lab. Only a platform administrator can grant or revoke this institution-level permission. Institution status and individual membership checks still apply."
+        />
+
+        {workspace.institutions.length === 0 ? (
+          <p className="form-note">Create an institution before configuring Lab access.</p>
+        ) : (
+          <div className="datax-workspace-section">
+            {workspace.institutions.map((institution) => (
+              <article className="surface-card datax-institution-card" key={institution.id}>
+                <div>
+                  <h3>{institution.name}</h3>
+                  <p className="form-note">Slug: {institution.slug}</p>
+                  <p className="form-note">Institution status: {institution.status}</p>
+                  <p className="form-note">
+                    Lab access: {institution.labAccessGranted ? 'Granted' : 'Not granted'}
+                  </p>
+                  {institution.labAccessGrantedAt ? (
+                    <p className="form-note">
+                      Grant recorded: {institution.labAccessGrantedAt.toISOString()}
+                    </p>
+                  ) : null}
+                </div>
+
+                {institution.labAccessGranted ? (
+                  <form action={revokeDataXLabAccess} className="workflow-form">
+                    <input name="institutionId" type="hidden" value={institution.id} />
+                    <Button type="submit">Revoke Lab access</Button>
+                  </form>
+                ) : (
+                  <form action={grantDataXLabAccess} className="workflow-form">
+                    <input name="institutionId" type="hidden" value={institution.id} />
+                    <Button type="submit">Grant Lab access</Button>
+                  </form>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
       <section aria-labelledby="morans-admin-heading" className="surface-card">
         <SectionHeading
           id="morans-admin-heading"
-          eyebrow="MORANS · ROLE MANAGEMENT"
+          eyebrow="MORANS ROLE MANAGEMENT"
           title="Host access and judge assignments"
           description="Host membership changes and judge assignments are scoped to an existing organisation or event and recorded in the audit log."
         />
@@ -291,7 +340,7 @@ export function PlatformAdminDashboard({
         </section>
       </div>
 
-      
+
         <section aria-labelledby="account-directory-heading" className="surface-card">
           <SectionHeading
             id="account-directory-heading"

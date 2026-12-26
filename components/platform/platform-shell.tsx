@@ -2,6 +2,7 @@ import Link from 'next/link'
 import {
   ArrowUpRight,
   BarChart3,
+  FlaskConical,
   House,
   ShieldCheck,
   Trophy,
@@ -15,7 +16,7 @@ import { hasDashboardRole, isPlatformAdmin, type SessionUser } from '@/lib/auth/
 import type { DatabaseStatus } from '@/lib/db'
 import { ThemeToggle } from '@/components/theme-toggle'
 
-type PlatformSection = 'overview' | 'data-x' | 'morans' | 'morans-workspace' | 'admin' | 'data-x-admin' | 'morans-admin'
+type PlatformSection = 'overview' | 'data-x' | 'data-x-lab' | 'morans' | 'morans-workspace' | 'admin' | 'data-x-admin' | 'morans-admin'
 
 type PlatformShellProps = {
   active: PlatformSection
@@ -39,6 +40,7 @@ const baseNavigation: Array<{
 const workspaceLabels: Record<PlatformSection, string> = {
   overview: 'Platform overview',
   'data-x': 'Data X workspace',
+  'data-x-lab': 'Data X Lab',
   morans: 'MORANS catalogue',
   'morans-workspace': 'MORANS workspace',
   admin: 'Platform administration',
@@ -55,7 +57,10 @@ export function PlatformShell({
   const navigation = [
     ...baseNavigation,
     ...(user
-      ? [{ href: '/morans/workspace', label: 'My MORANS', section: 'morans-workspace' as const, icon: UsersRound }]
+      ? [
+          { href: '/data-x/lab', label: 'Data X Lab', section: 'data-x-lab' as const, icon: FlaskConical },
+          { href: '/morans/workspace', label: 'My MORANS', section: 'morans-workspace' as const, icon: UsersRound },
+        ]
       : []),
     ...(hasDashboardRole(user, 'data_x_admin')
       ? [{ href: '/data-x/admin', label: 'Data X admin', section: 'data-x-admin' as const, icon: ShieldCheck }]
@@ -74,7 +79,7 @@ export function PlatformShell({
         <Link className="brand-lockup" href="/" aria-label="Nelsen Savannah platform home">
           <img
             src="/datax-morans-logo-light.png"
-            alt="DataX and MORANS — Nelsen Savannah"
+            alt="DataX and MORANS Nelsen Savannah"
             className="brand-logo brand-logo-light"
           />
           <img

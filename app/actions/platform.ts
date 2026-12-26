@@ -185,6 +185,79 @@ export async function grantDataXMembership(formData: FormData) {
   redirect('/platform/admin?status=datax-membership-granted')
 }
 
+async function setDataXLabAccess(formData: FormData, granted: boolean) {
+  const admin = await requirePlatformAdmin('/platform/admin')
+  const institutionId = formText(formData, 'institutionId')
+  const db = getDb()
+
+  if (!UUID_PATTERN.test(institutionId)) {
+    redirect('/platform/admin?status=invalid-lab-access')
+  }
+
+  if (!db) redirect('/platform/admin?status=database-unavailable')
+
+  const outcome = await db.transaction(async (tx) => {
+    const [institution] = await tx
+      .select({
+        id: dataxInstitutions.id,
+        name: dataxInstitutions.name,
+      })
+      .from(dataxInstitutions)
+      .where(eq(dataxInstitutions.id, institutionId))
+      .limit(1)
+
+    if (!institution) return 'institution-not-found' as const
+
+    const changedAt = new Date()
+
+    await tx
+      .update(dataxInstitutions)
+      .set({
+        labAccessGranted: granted,
+        labAccessGrantedAt: granted ? changedAt : null,
+        labAccessGrantedByUserId: granted ? admin.id : null,
+        updatedAt: changedAt,
+      })
+      .where(eq(dataxInstitutions.id, institutionId))
+
+    await tx.insert(platformAuditLog).values({
+      actorUserId: admin.id,
+      moduleKey: 'data_x',
+      action: granted
+        ? 'institution.lab_access.granted'
+        : 'institution.lab_access.revoked',
+      entityType: 'datax_institution',
+      entityId: institution.id,
+      metadata: {
+        institutionName: institution.name,
+        labAccessGranted: granted,
+      },
+    })
+
+    return 'updated' as const
+  })
+
+  if (outcome === 'institution-not-found') {
+    redirect('/platform/admin?status=institution-not-found')
+  }
+
+  revalidatePath('/platform/admin')
+  revalidatePath('/data-x/lab')
+
+  redirect(
+    granted
+      ? '/platform/admin?status=lab-access-granted'
+      : '/platform/admin?status=lab-access-revoked',
+  )
+}
+
+export async function grantDataXLabAccess(formData: FormData) {
+  await setDataXLabAccess(formData, true)
+}
+
+export async function revokeDataXLabAccess(formData: FormData) {
+  await setDataXLabAccess(formData, false)
+}
 export async function grantMoransHostMembership(formData: FormData) {
   const admin = await requirePlatformAdmin('/platform/admin')
   const organizationId = formText(formData, 'organizationId')
@@ -410,7 +483,7 @@ export async function assignMoransJudge(formData: FormData) {
     const targetUser = await ensureAuthUser(tx, judgeUserId)
     if (!targetUser) return 'user-not-found' as const
 
-    
+
   const [event] = await tx
     .select({
       id: moransHackathons.id,
